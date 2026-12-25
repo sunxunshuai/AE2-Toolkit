@@ -1,0 +1,156 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.80'
+}
+
+version = mod_version
+group = mod_group_id
+
+base {
+    archivesName = mod_id
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+    withSourcesJar()
+}
+
+neoForge {
+    version = project.neo_version
+
+    runs {
+        client {
+            client()
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+        server {
+            server()
+            programArgument '--nogui'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+        gameTestServer {
+            type = 'gameTestServer'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+    }
+
+    addModdingDependenciesTo(sourceSets.test)
+}
+
+repositories {
+    mavenLocal()
+    maven { url = 'https://maven.aliyun.com/repository/public' }
+    maven { url = 'https://maven.neoforged.net/releases' }
+    mavenCentral()
+}
+
+afterEvaluate {
+    def localMavenProp = project.findProperty('localMavenDir')?.toString()
+    if (localMavenProp != null && !localMavenProp.isBlank()) {
+        def localDir = file(localMavenProp)
+        if (localDir.exists()) {
+            def localRepo = repositories.maven {
+                name = 'LocalMirrorRepository'
+                url = localDir.toURI()
+                metadataSources {
+                    artifact()
+                    mavenPom()
+                }
+            }
+            repositories.remove(localRepo)
+            repositories.addFirst(localRepo)
+        }
+    }
+}
+
+configurations {
+    runtimeClasspath.extendsFrom localRuntime
+}
+
+def libsDir = file('libs')
+
+dependencies {
+    // 必需依赖：AE2 + GuideMe（AE2 运行必需）
+    def ae2Jar = new File(libsDir, 'appliedenergistics2-19.2.18.jar')
+    def guideMeJar = new File(libsDir, 'guideme-21.1.19.jar')
+    compileOnly files(ae2Jar, guideMeJar)
+    localRuntime files(ae2Jar, guideMeJar)
+
+    // 可选兼容依赖：默认仅 compileOnly，不放入运行环境。
+    // 如需在 runClient/runServer 中实测指定兼容模组，传参启用，例如：
+    //   ./gradlew runServer -PcompatMods=extendedae,neoecoae,jade
+    //   ./gradlew runClient -PcompatAll=true
+    def extendedAeJars = files(
+            new File(libsDir, 'ExtendedAE-1.21-2.2.41-neoforge.jar'),
+            new File(libsDir, 'Glodium-1.21-2.2-neoforge.jar')
+    )
+    def extendedAePlusJar = files(new File(libsDir, 'extendedae_plus-1.6.3.jar'))
+    def neoEcoAeJar = files(new File(libsDir, 'neoecoae-21.2.9.jar'))
+    def jadeJar = files(new File(libsDir, 'Jade-1.21.1-NeoForge-15.10.6.jar'))
+    def ae2wtlibJar = files(new File(libsDir, 'ae2wtlib-19.5.1.jar'))
+
+    compileOnly extendedAeJars, extendedAePlusJar, neoEcoAeJar, jadeJar, ae2wtlibJar
+
+    def enabledCompat = new HashSet<String>()
+    if (project.findProperty('compatAll')?.toString()?.equalsIgnoreCase('true')) {
+        enabledCompat.addAll(['extendedae', 'extendedae_plus', 'neoecoae', 'jade', 'ae2wtlib'])
+    }
+    def compatProp = project.findProperty('compatMods')?.toString()
+    if (compatProp != null && !compatProp.isBlank()) {
+        compatProp.split(',').each { s ->
+            def trimmed = s.trim().toLowerCase(Locale.ROOT)
+            if (!trimmed.isEmpty()) enabledCompat.add(trimmed)
+        }
+    }
+    if (enabledCompat.contains('extendedae')) localRuntime extendedAeJars
+    if (enabledCompat.contains('extendedae_plus')) localRuntime extendedAePlusJar
+    if (enabledCompat.contains('neoecoae')) localRuntime neoEcoAeJar
+    if (enabledCompat.contains('jade')) localRuntime jadeJar
+    if (enabledCompat.contains('ae2wtlib')) localRuntime ae2wtlibJar
+
+    // 单元测试（JUnit 5）
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.3'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testImplementation files(ae2Jar)
+}
+
+tasks.withType(ProcessResources).configureEach {
+    var replaceProperties = [
+            minecraft_version            : minecraft_version,
+            minecraft_version_range      : minecraft_version_range,
+            neo_version                  : neo_version,
+            neo_version_range            : neo_version_range,
+            loader_version_range         : loader_version_range,
+            mod_id                       : mod_id,
+            mod_name                     : mod_name,
+            mod_license                  : mod_license,
+            mod_version                  : mod_version,
+            mod_authors                  : mod_authors,
+            mod_description              : mod_description,
+            ae2_version_range            : ae2_version_range,
+            extendedae_version_range     : extendedae_version_range,
+            extendedae_plus_version_range: extendedae_plus_version_range,
+            neoecoae_version_range       : neoecoae_version_range,
+            jade_version_range           : jade_version_range,
+            ae2wtlib_version_range       : ae2wtlib_version_range
+    ]
+    inputs.properties replaceProperties
+
+    filesMatching(['META-INF/neoforge.mods.toml']) {
+        expand replaceProperties
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform()
+}

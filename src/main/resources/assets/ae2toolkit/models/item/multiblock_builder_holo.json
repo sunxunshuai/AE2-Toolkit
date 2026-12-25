@@ -1,0 +1,178 @@
+{
+  "credit": "AE2 Toolkit 3D Monochrome Holographic Multiblock Builder — Animated Floating Holo Cage",
+  "gui_light": "side",
+  "texture_size": [32, 32],
+  "textures": {
+    "0": "ae2toolkit:item/multiblock_builder_3d",
+    "particle": "ae2toolkit:item/multiblock_builder_3d"
+  },
+  "elements": [
+    {
+      "name": "holo_inner_cube",
+      "shade": false,
+      "from": [6.65, 11.95, 6.65],
+      "to": [9.35, 14.65, 9.35],
+      "rotation": {"angle": 45, "axis": "y", "origin": [8, 13.3, 8]},
+      "faces": {
+        "north": {"uv": [0, 0, 8, 8], "texture": "#0"},
+        "east": {"uv": [0, 0, 8, 8], "texture": "#0"},
+        "south": {"uv": [0, 0, 8, 8], "texture": "#0"},
+        "west": {"uv": [0, 0, 8, 8], "texture": "#0"},
+        "up": {"uv": [0, 0, 8, 8], "texture": "#0"},
+        "down": {"uv": [0, 0, 8, 8], "texture": "#0"}
+      }
+    },
+    {
+      "name": "holo_cage_v1",
+      "shade": false,
+      "from": [5.7, 11.2, 5.7],
+      "to": [6.2, 15.5, 6.2],
+      "faces": {
+        "north": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "east": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "south": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "west": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "up": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "down": {"uv": [12, 8, 16, 12], "texture": "#0"}
+      }
+    },
+    {
+      "name": "holo_cage_v2",
+      "shade": false,
+      "from": [9.8, 11.2, 5.7],
+      "to": [10.3, 15.5, 6.2],
+      "faces": {
+        "north": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "east": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "south": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "west": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "up": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "down": {"uv": [12, 8, 16, 12], "texture": "#0"}
+      }
+    },
+    {
+      "name": "holo_cage_v3",
+      "shade": false,
+      "from": [5.7, 11.2, 9.8],
+      "to": [6.2, 15.5, 10.3],
+      "faces": {
+        "north": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "east": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "south": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "west": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "up": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "down": {"uv": [12, 8, 16, 12], "texture": "#0"}
+      }
+    },
+    {
+      "name": "holo_cage_v4",
+      "shade": false,
+      "from": [9.8, 11.2, 9.8],
+      "to": [10.3, 15.5, 10.3],
+      "faces": {
+        "north": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "east": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "south": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "west": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "up": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "down": {"uv": [12, 8, 16, 12], "texture": "#0"}
+      }
+    },
+    {
+      "name": "holo_cage_top_n",
+      "shade": false,
+      "from": [6.2, 15.0, 5.7],
+      "to": [9.8, 15.5, 6.2],
+      "faces": {
+        "north": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "south": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "up": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "down": {"uv": [12, 8, 16, 12], "texture": "#0"}
+      }
+    },
+    {
+      "name": "holo_cage_top_s",
+      "shade": false,
+      "from": [6.2, 15.0, 9.8],
+      "to": [9.8, 15.5, 10.3],
+      "faces": {
+        "north": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "south": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "up": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "down": {"uv": [12, 8, 16, 12], "texture": "#0"}
+      }
+    },
+    {
+      "name": "holo_cage_top_w",
+      "shade": false,
+      "from": [5.7, 15.0, 6.2],
+      "to": [6.2, 15.5, 9.8],
+      "faces": {
+        "east": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "west": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "up": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "down": {"uv": [12, 8, 16, 12], "texture": "#0"}
+      }
+    },
+    {
+      "name": "holo_cage_top_e",
+      "shade": false,
+      "from": [9.8, 15.0, 6.2],
+      "to": [10.3, 15.5, 9.8],
+      "faces": {
+        "east": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "west": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "up": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "down": {"uv": [12, 8, 16, 12], "texture": "#0"}
+      }
+    },
+    {
+      "name": "holo_cage_bot_n",
+      "shade": false,
+      "from": [6.2, 11.2, 5.7],
+      "to": [9.8, 11.7, 6.2],
+      "faces": {
+        "north": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "south": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "up": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "down": {"uv": [12, 8, 16, 12], "texture": "#0"}
+      }
+    },
+    {
+      "name": "holo_cage_bot_s",
+      "shade": false,
+      "from": [6.2, 11.2, 9.8],
+      "to": [9.8, 11.7, 10.3],
+      "faces": {
+        "north": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "south": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "up": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "down": {"uv": [12, 8, 16, 12], "texture": "#0"}
+      }
+    },
+    {
+      "name": "holo_cage_bot_w",
+      "shade": false,
+      "from": [5.7, 11.2, 6.2],
+      "to": [6.2, 11.7, 9.8],
+      "faces": {
+        "east": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "west": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "up": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "down": {"uv": [12, 8, 16, 12], "texture": "#0"}
+      }
+    },
+    {
+      "name": "holo_cage_bot_e",
+      "shade": false,
+      "from": [9.8, 11.2, 6.2],
+      "to": [10.3, 11.7, 9.8],
+      "faces": {
+        "east": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "west": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "up": {"uv": [12, 8, 16, 12], "texture": "#0"},
+        "down": {"uv": [12, 8, 16, 12], "texture": "#0"}
+      }
+    }
+  ]
+}

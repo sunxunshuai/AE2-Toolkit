@@ -1,0 +1,29 @@
+{
+  "required": false,
+  "minVersion": "0.8.5",
+  "package": "com.ae2toolkit.mixin",
+  "plugin": "com.ae2toolkit.mixin.Ae2ToolkitMixinPlugin",
+  "compatibilityLevel": "JAVA_21",
+  "refmap": "mixins.ae2toolkit.refmap.json",
+  "mixins": [
+    "TickManagerServiceAccessor",
+    "InterfaceLogicAccessor",
+    "PatternProviderLogicAccessor",
+    "CraftingCpuLogicAccessor",
+    "ExecutingCraftingJobAccessor",
+    "P2PServiceAccessor",
+    "AEBasePartAccessor",
+    "TickManagerServiceMixin",
+    "StorageBusPartMixin",
+    "MEInventoryHandlerMixin",
+    "InterfaceLogicMixin",
+    "IOBusPartMixin",
+    "PatternProviderLogicMixin",
+    "LevelChunkTickerMixin"
+  ],
+  "client": [],
+  "server": [],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

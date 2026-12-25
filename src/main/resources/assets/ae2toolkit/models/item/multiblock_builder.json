@@ -1,0 +1,45 @@
+{
+  "credit": "AE2 Toolkit Animated 3D Holographic Multiblock Builder (BEWLR Wrapper)",
+  "parent": "minecraft:builtin/entity",
+  "gui_light": "side",
+  "textures": {
+    "particle": "ae2toolkit:item/multiblock_builder_3d"
+  },
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [8, -15, 0],
+      "translation": [0, 5.0, 1.0],
+      "scale": [0.64, 0.64, 0.64]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [8, -15, 0],
+      "translation": [0, 5.0, 1.0],
+      "scale": [0.64, 0.64, 0.64]
+    },
+    "firstperson_righthand": {
+      "rotation": [6, 18, -5],
+      "translation": [1.5, 4.3, 0.6],
+      "scale": [0.58, 0.58, 0.58]
+    },
+    "firstperson_lefthand": {
+      "rotation": [6, 18, -5],
+      "translation": [1.5, 4.3, 0.6],
+      "scale": [0.58, 0.58, 0.58]
+    },
+    "ground": {
+      "rotation": [0, 0, 0],
+      "translation": [0, 5.2, 0],
+      "scale": [0.46, 0.46, 0.46]
+    },
+    "gui": {
+      "rotation": [24, 38, 0],
+      "translation": [0, 2.8, 0],
+      "scale": [0.64, 0.64, 0.64]
+    },
+    "fixed": {
+      "rotation": [0, 0, 0],
+      "translation": [0, 2.9, -0.5],
+      "scale": [0.65, 0.65, 0.65]
+    }
+  }
+}

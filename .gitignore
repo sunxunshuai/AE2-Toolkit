@@ -1,0 +1,29 @@
+# Build & Gradle
+build/
+.gradle/
+out/
+
+# Runtime & Logs
+run/
+logs/
+*.log
+
+# Decompiled reference sources
+ref/
+
+# Third-party mod jars placed in libs/
+libs/*.jar
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+
+# OS
+.DS_Store
+Thumbs.db
