@@ -1198,6 +1198,9 @@ public class MultiblockBuilderScreen extends Screen {
                                             if (this.previewMode != MultiblockBlueprint.PreviewMode.POWERED) {
                                                 tryKeepOritechWorking(created, -100L);
                                             }
+                                            BlueprintMeshCompiler.configureDraconicPreviewBe(
+                                                    created, bp, entry.relPos(), Rotation.NONE, this.previewMode
+                                            );
                                         }
                                         return created;
                                     });
@@ -1353,7 +1356,9 @@ public class MultiblockBuilderScreen extends Screen {
             BlockState visualState = formedProj
                     ? MultiblockBlueprint.transformStateForPreview(entry.state(), this.previewMode)
                     : entry.state();
-            if (visualState == null || visualState.isAir() || visualState.getRenderShape() == RenderShape.INVISIBLE) {
+            if (visualState == null || visualState.isAir()
+                    || (visualState.getRenderShape() == RenderShape.INVISIBLE
+                    && !BlueprintMeshCompiler.isRenderableInvisibleEntityBlock(visualState.getBlock()))) {
                 continue;
             }
             if (isOritechFormed) {
@@ -1757,6 +1762,9 @@ public class MultiblockBuilderScreen extends Screen {
             float clampedZoom = Math.max(0.45F, Math.min(4.0F, this.previewZoom));
             float scale = (Math.min(vw, vh) / 56.0F) * baseScale * clampedZoom;
 
+            int studioBg = DiagnosticTheme.getCurrentTheme().isLightMode() ? DiagnosticTheme.PREVIEW_BG : 0xFF1A1E26;
+            g.fill(vx + 1, vy + 1, vx + vw - 1, vy + vh - 1, studioBg);
+
             g.flush();
             g.enableScissor(vx + 1, vy + 1, vx + vw - 1, vy + vh - 1);
             RenderSystem.depthMask(true);
@@ -1802,6 +1810,11 @@ public class MultiblockBuilderScreen extends Screen {
             if (!canRender) return false;
 
             Method renderMethod = manualData.getClass().getMethod("renderFormedStructure", PoseStack.class, MultiBufferSource.class);
+            BlockPos rawMin = BlueprintMeshCompiler.computeIeStructureMin(mb, uniqueName, Minecraft.getInstance().level);
+
+            int studioBg = DiagnosticTheme.getCurrentTheme().isLightMode() ? DiagnosticTheme.PREVIEW_BG : 0xFF1A1E26;
+            g.fill(vx + 1, vy + 1, vx + vw - 1, vy + vh - 1, studioBg);
+
             g.flush();
             g.enableScissor(vx + 1, vy + 1, vx + vw - 1, vy + vh - 1);
             RenderSystem.depthMask(true);
@@ -1811,12 +1824,11 @@ public class MultiblockBuilderScreen extends Screen {
             try {
                 RenderSystem.enableDepthTest();
                 PoseStack isolated = copyPoseStack(g.pose().last());
-                isolated.translate(vx + vw / 2.0F + this.previewPanX, vy + vh / 2.0F + this.previewPanY, 900.0F);
-                float maxDim = Math.max(1.0F, Math.max(bp.sizeX(), Math.max(bp.sizeY(), bp.sizeZ())));
-                float baseScale = (Math.min(vw, vh) * 0.64F) / maxDim * this.previewZoom;
-                isolated.scale(baseScale, -baseScale, baseScale);
-                isolated.mulPose(Axis.XP.rotationDegrees(this.previewPitch));
-                isolated.mulPose(Axis.YP.rotationDegrees(this.previewYaw));
+                // 复用与「构筑前」完全一致的中心旋转矩阵，并扣除 IE 原始模板最小坐标偏移，确保严格绕几何中心旋转！
+                applyPreviewTransform(isolated, bp, vx, vy, vw, vh);
+                if (rawMin.getX() != 0 || rawMin.getY() != 0 || rawMin.getZ() != 0) {
+                    isolated.translate(-rawMin.getX(), -rawMin.getY(), -rawMin.getZ());
+                }
                 Lighting.setupFor3DItems();
                 MultiBufferSource.BufferSource buffer = g.bufferSource();
                 renderMethod.invoke(manualData, isolated, buffer);

@@ -84,27 +84,33 @@ public final class MultiblockCatalog {
     private static final Map<String, String> IE_ZH_NAMES = Map.ofEntries(
             Map.entry("alloy_smelter", "合金窑"),
             Map.entry("arc_furnace", "电弧炉"),
+            Map.entry("arcfurnace", "电弧炉"),
             Map.entry("assembler", "装配机"),
             Map.entry("auto_workbench", "自动化工程师装配台"),
             Map.entry("blast_furnace", "粗制高炉"),
             Map.entry("advanced_blast_furnace", "改良高炉"),
+            Map.entry("improved_blast_furnace", "改良高炉"),
             Map.entry("bottling_machine", "灌装机"),
             Map.entry("bucket_wheel", "斗轮"),
+            Map.entry("chunk_loader", "共振侦测器"),
             Map.entry("coke_oven", "焦炉"),
             Map.entry("crusher", "粉碎机"),
             Map.entry("diesel_generator", "柴油发电机"),
-            Map.entry("excavator", "斗轮挖掘机"),
-            Map.entry("excavator_full", "斗轮挖掘机（含斗轮）"),
-            Map.entry("fermenter", "发酵机"),
+            Map.entry("excavator", "挖掘机"),
+            Map.entry("excavator_demo", "挖掘机-斗轮"),
+            Map.entry("excavator_full", "挖掘机-斗轮"),
+            Map.entry("fermenter", "工业发酵机"),
             Map.entry("lightning_rod", "避雷针"),
             Map.entry("metal_press", "金属冲压机"),
-            Map.entry("mixer", "混合机"),
-            Map.entry("refinery", "精炼机"),
+            Map.entry("mixer", "搅拌机"),
+            Map.entry("radio_tower", "广播塔"),
+            Map.entry("refinery", "精炼厂"),
             Map.entry("sawmill", "锯木机"),
-            Map.entry("sheetmetal_tank", "金属板储罐"),
-            Map.entry("silo", "筒仓"),
+            Map.entry("sheetmetal_tank", "流体储罐"),
+            Map.entry("shelf", "蓝图架"),
+            Map.entry("silo", "储物筒仓"),
             Map.entry("squeezer", "工业挤压机"),
-            Map.entry("feedthrough", "穿墙绝缘套管")
+            Map.entry("feedthrough", "馈穿绝缘体")
     );
 
     private static final Map<String, String> OCCULTISM_ZH_NAMES = Map.ofEntries(
@@ -377,19 +383,7 @@ public final class MultiblockCatalog {
                 try {
                     ResourceLocation uniqueName = (ResourceLocation) mb.getClass().getMethod("getUniqueName").invoke(mb);
                     if (uniqueName == null) continue;
-                    Method getStructure = findMethod(mb.getClass(), "getStructure", Level.class);
-                    if (getStructure == null) continue;
-                    Object structObj = getStructure.invoke(mb, level);
-                    if (!(structObj instanceof List<?> infoList) || infoList.isEmpty()) continue;
-
-                    List<MultiblockBlueprint.BlockEntry> entries = new ArrayList<>();
-                    for (Object info : infoList) {
-                        if (info instanceof StructureTemplate.StructureBlockInfo sbi) {
-                            if (sbi.state() != null && !sbi.state().isAir()) {
-                                entries.add(new MultiblockBlueprint.BlockEntry(sbi.pos(), sbi.state()));
-                            }
-                        }
-                    }
+                    List<MultiblockBlueprint.BlockEntry> entries = extractIeMultiblockEntries(mb, level);
                     if (entries.isEmpty()) continue;
 
                     String modId = uniqueName.getNamespace();
@@ -438,13 +432,72 @@ public final class MultiblockCatalog {
                 Object res = m.invoke(mb);
                 if (res instanceof Component comp) {
                     String s = comp.getString();
-                    if (!s.isBlank()) return s;
+                    if (!s.isBlank()) {
+                        // UnionMultiblock 默认用 ", " 拼接子结构名（如 "挖掘机, 斗轮"），统一规范为连字符格式（"挖掘机-斗轮"）
+                        if (mb.getClass().getName().endsWith("UnionMultiblock")) {
+                            s = s.replaceAll("\\s*[,，]\\s*", "-");
+                        }
+                        return s;
+                    }
                 }
             }
         } catch (Throwable ignored) {
             // fallback
         }
         return prettifyPath(shortPath);
+    }
+
+    /**
+     * 提取沉浸工程多方块结构列表：
+     * 对 {@code UnionMultiblock}（如「挖掘机-斗轮」）展开全部子结构并补齐子结构旋转后的精确 BlockState
+     * （修复 IE 原生 {@code UnionMultiblock.getStructure} 仅变换坐标却未旋转子结构方块朝向的问题）。
+     */
+    private static List<MultiblockBlueprint.BlockEntry> extractIeMultiblockEntries(Object mb, Level level) throws Exception {
+        List<MultiblockBlueprint.BlockEntry> entries = new ArrayList<>();
+        if (mb.getClass().getName().endsWith("UnionMultiblock")) {
+            try {
+                Field partsField = mb.getClass().getDeclaredField("parts");
+                partsField.setAccessible(true);
+                Method getMinMethod = mb.getClass().getDeclaredMethod("getMin", Level.class);
+                getMinMethod.setAccessible(true);
+                Vec3i min = (Vec3i) getMinMethod.invoke(mb, level);
+                if (partsField.get(mb) instanceof List<?> parts && !parts.isEmpty()) {
+                    for (Object part : parts) {
+                        Object subMb = part.getClass().getMethod("multiblock").invoke(part);
+                        Rotation partRot = (Rotation) part.getClass().getMethod("rotation").invoke(part);
+                        Method toUnion = part.getClass().getMethod("toUnionCoords", Vec3i.class);
+                        Method subGetStruct = findMethod(subMb.getClass(), "getStructure", Level.class);
+                        if (subGetStruct == null) continue;
+                        Object subStruct = subGetStruct.invoke(subMb, level);
+                        if (!(subStruct instanceof List<?> subList)) continue;
+                        for (Object info : subList) {
+                            if (info instanceof StructureTemplate.StructureBlockInfo sbi
+                                    && sbi.state() != null && !sbi.state().isAir()) {
+                                BlockPos unionPos = ((BlockPos) toUnion.invoke(part, sbi.pos())).subtract(min);
+                                BlockState rotState = MultiblockBlueprint.rotateBlockState(sbi.state(), partRot);
+                                entries.add(new MultiblockBlueprint.BlockEntry(unionPos, rotState));
+                            }
+                        }
+                    }
+                    if (!entries.isEmpty()) {
+                        return entries;
+                    }
+                }
+            } catch (Throwable ignored) {
+                // fall back to standard getStructure
+            }
+        }
+        Method getStructure = findMethod(mb.getClass(), "getStructure", Level.class);
+        if (getStructure == null) return entries;
+        Object structObj = getStructure.invoke(mb, level);
+        if (!(structObj instanceof List<?> infoList)) return entries;
+        for (Object info : infoList) {
+            if (info instanceof StructureTemplate.StructureBlockInfo sbi
+                    && sbi.state() != null && !sbi.state().isAir()) {
+                entries.add(new MultiblockBlueprint.BlockEntry(sbi.pos(), sbi.state()));
+            }
+        }
+        return entries;
     }
 
     // =========================================================================
@@ -803,44 +856,8 @@ public final class MultiblockCatalog {
                 ResourceLocation rl = entry.getKey();
                 try (InputStreamReader reader = new InputStreamReader(entry.getValue().open(), StandardCharsets.UTF_8)) {
                     JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
-                    if (!root.has("keys") || !root.has("structure")) continue;
-
-                    Map<Character, BlockState> keyMap = new LinkedHashMap<>();
-                    JsonObject keysObj = root.getAsJsonObject("keys");
-                    for (Map.Entry<String, JsonElement> ke : keysObj.entrySet()) {
-                        if (ke.getKey().isEmpty()) continue;
-                        char ch = ke.getKey().charAt(0);
-                        BlockState st = parseJsonBlockState(ke.getValue());
-                        if (st != null && !st.isAir()) {
-                            keyMap.put(ch, st);
-                        }
-                    }
-                    List<MultiblockBlueprint.BlockEntry> entries = new ArrayList<>();
-                    JsonArray layers = root.getAsJsonArray("structure");
-                    for (int y = 0; y < layers.size(); y++) {
-                        JsonArray rows = layers.get(y).getAsJsonArray();
-                        for (int z = 0; z < rows.size(); z++) {
-                            String row = rows.get(z).getAsString();
-                            for (int x = 0; x < row.length(); x++) {
-                                BlockState st = keyMap.get(row.charAt(x));
-                                if (st != null && !st.isAir()) {
-                                    entries.add(new MultiblockBlueprint.BlockEntry(new BlockPos(x, y, z), st));
-                                }
-                            }
-                        }
-                    }
-                    if (entries.size() > 1) {
-                        String cleanPath = rl.getPath().replace("multiblocks/", "").replace(".json", "");
-                        String modId = rl.getNamespace();
-                        addIfValid(out, new MultiblockBlueprint(
-                                ResourceLocation.fromNamespaceAndPath(modId, "json_" + cleanPath),
-                                modId,
-                                resolveModDisplayName(modId),
-                                translateGenericMultiblockName(modId, cleanPath),
-                                ItemStack.EMPTY,
-                                entries
-                        ));
-                    }
+                    String cleanPath = rl.getPath().replace("multiblocks/", "").replace(".json", "");
+                    parseKeyGridJsonBlueprint(out, rl.getNamespace(), cleanPath, root);
                 } catch (Throwable ignored) {
                     // skip
                 }
@@ -975,13 +992,71 @@ public final class MultiblockCatalog {
                 }
             }
         }
+        String specialKind = "";
+        ItemStack icon = ItemStack.EMPTY;
+
+        // 龙之进化能量核心（energy_core_1..8）：官方 JSON 仅含核心球体，自动补齐四周能量核心稳定器
+        // T1~T4：四向各 1 个单格能量核心稳定器；T5~T8：四向各 1 座 3×3 高级稳定器环（垂直于指向核心的轴线，共 36 块）
+        if ("draconicevolution".equals(modId)) {
+            String leaf = cleanPath.contains("/") ? cleanPath.substring(cleanPath.lastIndexOf('/') + 1) : cleanPath;
+            if (leaf.startsWith("energy_core_")) {
+                int tier = -1;
+                try {
+                    tier = Integer.parseInt(leaf.substring("energy_core_".length()));
+                } catch (NumberFormatException ignored) {
+                    // non-numeric suffix
+                }
+                if (tier >= 1 && tier <= 8) {
+                    int ox = 0, oy = 0, oz = 0;
+                    if (root.has("origin") && root.get("origin").isJsonObject()) {
+                        JsonObject orig = root.getAsJsonObject("origin");
+                        if (orig.has("x")) ox = orig.get("x").getAsInt();
+                        if (orig.has("y")) oy = orig.get("y").getAsInt();
+                        if (orig.has("z")) oz = orig.get("z").getAsInt();
+                    }
+                    BlockState stabState = reqBlock("draconicevolution:energy_core_stabilizer");
+                    BlockState coreState = reqBlock("draconicevolution:energy_core");
+                    if (coreState != null) {
+                        icon = new ItemStack(coreState.getBlock());
+                    }
+                    if (stabState != null) {
+                        int radius = Math.max(ox, Math.max(oy, oz));
+                        int dist = Math.min(14, radius + 3);
+                        boolean advancedRing = tier >= 5;
+                        if (!advancedRing) {
+                            entries.add(new MultiblockBlueprint.BlockEntry(new BlockPos(ox + dist, oy, oz), stabState));
+                            entries.add(new MultiblockBlueprint.BlockEntry(new BlockPos(ox - dist, oy, oz), stabState));
+                            entries.add(new MultiblockBlueprint.BlockEntry(new BlockPos(ox, oy, oz + dist), stabState));
+                            entries.add(new MultiblockBlueprint.BlockEntry(new BlockPos(ox, oy, oz - dist), stabState));
+                        } else {
+                            // 东/西稳定器环位于 Y-Z 平面（multiBlockAxis = Axis.X）；南/北稳定器环位于 X-Y 平面（multiBlockAxis = Axis.Z）
+                            for (int dy = -1; dy <= 1; dy++) {
+                                for (int dz = -1; dz <= 1; dz++) {
+                                    entries.add(new MultiblockBlueprint.BlockEntry(new BlockPos(ox + dist, oy + dy, oz + dz), stabState));
+                                    entries.add(new MultiblockBlueprint.BlockEntry(new BlockPos(ox - dist, oy + dy, oz + dz), stabState));
+                                }
+                            }
+                            for (int dx = -1; dx <= 1; dx++) {
+                                for (int dy = -1; dy <= 1; dy++) {
+                                    entries.add(new MultiblockBlueprint.BlockEntry(new BlockPos(ox + dx, oy + dy, oz + dist), stabState));
+                                    entries.add(new MultiblockBlueprint.BlockEntry(new BlockPos(ox + dx, oy + dy, oz - dist), stabState));
+                                }
+                            }
+                        }
+                    }
+                    specialKind = "de_energy_core:" + tier;
+                }
+            }
+        }
+
         if (entries.size() > 1) {
             addIfValid(out, new MultiblockBlueprint(
                     ResourceLocation.fromNamespaceAndPath(modId, "json_" + cleanPath.replace('/', '_')),
                     modId,
                     resolveModDisplayName(modId),
                     translateGenericMultiblockName(modId, cleanPath),
-                    ItemStack.EMPTY,
+                    icon,
+                    specialKind,
                     entries
             ));
         }
@@ -1029,7 +1104,7 @@ public final class MultiblockCatalog {
             if (leaf.startsWith("energy_core_")) {
                 return "龙之能量核心 (T" + leaf.substring("energy_core_".length()) + ")";
             }
-            if (leaf.contains("reactor")) return "龙之反应堆";
+            if (leaf.contains("reactor")) return "神龙反应堆";
         }
         if ("extendedae_plus".equals(modId) && leaf.contains("ultimate_super_assembler_matrix")) {
             return "终极超级组装矩阵";
@@ -1086,7 +1161,21 @@ public final class MultiblockCatalog {
 
     @Nullable
     private static BlockState parseJsonBlockState(JsonElement element) {
-        return PackMultiblockDiscovery.parseFlexibleBlockSpec(element, new ArrayList<>());
+        BlockState parsed = PackMultiblockDiscovery.parseFlexibleBlockSpec(element, new ArrayList<>());
+        if (parsed != null && !parsed.isAir()) {
+            return parsed;
+        }
+        // 标签尚未同步时的常见方块标签兜底（如龙之进化能量核心 JSON 的 c:storage_blocks/*）
+        if (element != null && element.isJsonObject() && element.getAsJsonObject().has("tag")) {
+            String tag = element.getAsJsonObject().get("tag").getAsString().trim();
+            return switch (tag) {
+                case "c:storage_blocks/draconium" -> reqBlock("draconicevolution:draconium_block");
+                case "c:storage_blocks/draconium_awakened" -> reqBlock("draconicevolution:awakened_draconium_block");
+                case "c:storage_blocks/redstone" -> Blocks.REDSTONE_BLOCK.defaultBlockState();
+                default -> null;
+            };
+        }
+        return null;
     }
 
     // =========================================================================

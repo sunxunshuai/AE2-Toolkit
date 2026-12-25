@@ -83,6 +83,7 @@ public final class ConfigurableBlueprintFactory {
         registerMekanismConfigurable(out);
         registerBigReactorsConfigurable(out);
         registerPneumaticCraftConfigurable(out);
+        registerDraconicEvolutionConfigurable(out);
 
         // 第三方模组通过 Ae2ToolkitApi.registerConfigurableMultiblock 注册的可配置多方块
         for (com.ae2toolkit.api.Ae2ToolkitApi.ConfigurableBlueprintRegistration reg :
@@ -1694,6 +1695,59 @@ public final class ConfigurableBlueprintFactory {
         }
         return new MultiblockBlueprint(id, modId, MultiblockCatalog.resolveModDisplayName(modId),
                 name, new ItemStack(ctrl), "", list, schema, cfg);
+    }
+
+    // =========================================================================
+    // 11. 龙之进化 (draconicevolution) — 神龙反应堆（4× 反应堆稳定器 + 反应堆核心 + 能量注入器）
+    // =========================================================================
+    private static void registerDraconicEvolutionConfigurable(Map<ResourceLocation, MultiblockBlueprint> out) {
+        if (!ModList.get().isLoaded("draconicevolution")) {
+            return;
+        }
+        Block core = findBlock("draconicevolution:reactor_core");
+        Block stabilizer = findBlock("draconicevolution:reactor_stabilizer");
+        Block injector = findBlock("draconicevolution:reactor_injector");
+        if (core == null || stabilizer == null || injector == null) {
+            return;
+        }
+        // 官方 TileReactorCore.findComponents() 扫描距离 i ∈ [4..7]，默认 5 格（留足安全球体膨胀空间）
+        List<BlueprintConfig.ParamDef> schema = List.of(
+                BlueprintConfig.ParamDef.intRange("dist", "稳定器距离", 5, 4, 7, 1),
+                BlueprintConfig.ParamDef.choice("injector_pos", "注入器位置", 0, List.of("底部", "顶部", "上下双注入"))
+        );
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath("draconicevolution", "draconic_reactor");
+        register(out, new Entry(id, schema, cfg -> {
+            int d = cfg.get("dist");
+            int injPos = cfg.get("injector_pos");
+            boolean bottomInj = (injPos == 0 || injPos == 2);
+            boolean topInj = (injPos == 1 || injPos == 2);
+            int coreY = bottomInj ? d : 0;
+
+            List<MultiblockBlueprint.BlockEntry> entries = new ArrayList<>(7);
+            entries.add(new MultiblockBlueprint.BlockEntry(new BlockPos(d, coreY, d), core.defaultBlockState()));
+            // 水平四向稳定器（围绕 Axis.Y，建造时自动设置 TileReactorComponent.facing 朝向核心并初始化）
+            entries.add(new MultiblockBlueprint.BlockEntry(new BlockPos(0, coreY, d), stabilizer.defaultBlockState()));
+            entries.add(new MultiblockBlueprint.BlockEntry(new BlockPos(d * 2, coreY, d), stabilizer.defaultBlockState()));
+            entries.add(new MultiblockBlueprint.BlockEntry(new BlockPos(d, coreY, 0), stabilizer.defaultBlockState()));
+            entries.add(new MultiblockBlueprint.BlockEntry(new BlockPos(d, coreY, d * 2), stabilizer.defaultBlockState()));
+            if (bottomInj) {
+                entries.add(new MultiblockBlueprint.BlockEntry(new BlockPos(d, 0, d), injector.defaultBlockState()));
+            }
+            if (topInj) {
+                entries.add(new MultiblockBlueprint.BlockEntry(new BlockPos(d, coreY + d, d), injector.defaultBlockState()));
+            }
+            return new MultiblockBlueprint(
+                    id,
+                    "draconicevolution",
+                    MultiblockCatalog.resolveModDisplayName("draconicevolution"),
+                    "神龙反应堆",
+                    new ItemStack(core),
+                    "de_reactor",
+                    entries,
+                    schema,
+                    cfg
+            );
+        }));
     }
 
     @Nullable

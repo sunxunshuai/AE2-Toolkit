@@ -727,7 +727,94 @@ public final class MultiblockBuilderService {
             return;
         }
 
-        // 3. 沉浸工程（Immersive Engineering）自动尝试成型
+        // 3. 龙之进化（Draconic Evolution）龙之能量核心：自动成型 3×3 高级稳定器环、设置等级并立即激活能量核心！
+        if (kind.startsWith("de_energy_core:")) {
+            try {
+                int targetTier = Integer.parseInt(kind.substring("de_energy_core:".length()));
+                Class<?> tileCoreCls = Class.forName("com.brandon3055.draconicevolution.blocks.tileentity.TileEnergyCore");
+                Class<?> tileStabCls = Class.forName("com.brandon3055.draconicevolution.blocks.tileentity.TileEnergyCoreStabilizer");
+                java.lang.reflect.Method stabOnPlaced = tileStabCls.getMethod("onPlaced");
+
+                // 3a. T5~T8 先触发每个 3×3 稳定器环成型（将外圈 8 块合并为高级稳定器环）
+                if (targetTier >= 5) {
+                    for (BlockPos pos : placedPositions) {
+                        BlockEntity be = level.getBlockEntity(pos);
+                        if (be != null && tileStabCls.isInstance(be)) {
+                            stabOnPlaced.invoke(be);
+                        }
+                    }
+                }
+
+                // 3b. 设置能量核心目标等级、执行完整结构与稳定器校验，并立即激活核心
+                java.lang.reflect.Field tierField = tileCoreCls.getField("tier");
+                java.lang.reflect.Field activeField = tileCoreCls.getField("active");
+                java.lang.reflect.Method setByte = tierField.getType().getMethod("set", int.class);
+                java.lang.reflect.Method getBool = activeField.getType().getMethod("get");
+                java.lang.reflect.Method validateMethod = tileCoreCls.getMethod("validateStructure");
+                java.lang.reflect.Method toggleActivation = tileCoreCls.getMethod("toggleActivation");
+
+                for (BlockPos pos : placedPositions) {
+                    BlockEntity be = level.getBlockEntity(pos);
+                    if (be != null && tileCoreCls.isInstance(be)) {
+                        boolean alreadyActive = Boolean.TRUE.equals(getBool.invoke(activeField.get(be)));
+                        if (!alreadyActive) {
+                            setByte.invoke(tierField.get(be), targetTier);
+                            boolean valid = Boolean.TRUE.equals(validateMethod.invoke(be));
+                            if (valid && !Boolean.TRUE.equals(getBool.invoke(activeField.get(be)))) {
+                                toggleActivation.invoke(be);
+                            }
+                        }
+                        be.setChanged();
+                        break;
+                    }
+                }
+            } catch (Throwable t) {
+                com.ae2toolkit.Ae2Toolkit.LOGGER.debug("[ae2toolkit] DE Energy Core auto-activate skipped: {}", t.toString());
+            }
+            return;
+        }
+
+        // 3.5 龙之进化（Draconic Evolution）神龙反应堆：自动将全部稳定器与注入器朝向校准指向反应堆核心并完成结构初始化
+        if ("de_reactor".equals(kind)) {
+            try {
+                Class<?> coreCls = Class.forName("com.brandon3055.draconicevolution.blocks.reactor.tileentity.TileReactorCore");
+                Class<?> compCls = Class.forName("com.brandon3055.draconicevolution.blocks.reactor.tileentity.TileReactorComponent");
+                BlockPos corePos = null;
+                BlockEntity coreBe = null;
+                for (BlockPos pos : placedPositions) {
+                    BlockEntity be = level.getBlockEntity(pos);
+                    if (be != null && coreCls.isInstance(be)) {
+                        corePos = pos;
+                        coreBe = be;
+                        break;
+                    }
+                }
+                if (corePos != null && coreBe != null) {
+                    java.lang.reflect.Field facingField = compCls.getField("facing");
+                    java.lang.reflect.Method setEnum = facingField.getType().getMethod("set", Enum.class);
+                    java.lang.reflect.Method onPlaced = compCls.getMethod("onPlaced");
+                    for (BlockPos pos : placedPositions) {
+                        if (pos.equals(corePos)) continue;
+                        BlockEntity be = level.getBlockEntity(pos);
+                        if (be != null && compCls.isInstance(be)) {
+                            BlockPos delta = corePos.subtract(pos);
+                            net.minecraft.core.Direction dirToCore =
+                                    net.minecraft.core.Direction.getNearest(delta.getX(), delta.getY(), delta.getZ());
+                            setEnum.invoke(facingField.get(be), dirToCore);
+                            onPlaced.invoke(be);
+                            be.setChanged();
+                        }
+                    }
+                    coreCls.getMethod("attemptInitialization").invoke(coreBe);
+                    coreBe.setChanged();
+                }
+            } catch (Throwable t) {
+                com.ae2toolkit.Ae2Toolkit.LOGGER.debug("[ae2toolkit] DE Reactor auto-init skipped: {}", t.toString());
+            }
+            return;
+        }
+
+        // 4. 沉浸工程（Immersive Engineering）自动尝试成型（支持 UnionMultiblock 如「挖掘机-斗轮」逐个展开子结构成型，以及全 6 方向触发）
         if (kind.startsWith("ie:")) {
             try {
                 ResourceLocation uniqueName = ResourceLocation.tryParse(kind.substring(3));
@@ -735,15 +822,49 @@ public final class MultiblockBuilderService {
                     Class<?> handlerCls = Class.forName("blusunrize.immersiveengineering.api.multiblocks.MultiblockHandler");
                     Object mb = handlerCls.getMethod("getByUniqueName", ResourceLocation.class).invoke(null, uniqueName);
                     if (mb != null) {
-                        java.lang.reflect.Method isTrigger = mb.getClass().getMethod("isBlockTrigger", BlockState.class, net.minecraft.core.Direction.class, net.minecraft.world.level.Level.class);
-                        java.lang.reflect.Method createStruct = mb.getClass().getMethod("createStructure", net.minecraft.world.level.Level.class, BlockPos.class, net.minecraft.core.Direction.class, net.minecraft.world.entity.player.Player.class);
-                        outer:
-                        for (BlockPos pos : placedPositions) {
-                            BlockState st = level.getBlockState(pos);
-                            for (net.minecraft.core.Direction dir : net.minecraft.core.Direction.Plane.HORIZONTAL) {
-                                if (Boolean.TRUE.equals(isTrigger.invoke(mb, st, dir, level))) {
-                                    if (Boolean.TRUE.equals(createStruct.invoke(mb, level, pos, dir, player))) {
-                                        break outer;
+                        List<Object> targets = new ArrayList<>();
+                        if (mb.getClass().getName().endsWith("UnionMultiblock")) {
+                            try {
+                                java.lang.reflect.Field partsField = mb.getClass().getDeclaredField("parts");
+                                partsField.setAccessible(true);
+                                if (partsField.get(mb) instanceof List<?> parts) {
+                                    for (Object part : parts) {
+                                        Object subMb = part.getClass().getMethod("multiblock").invoke(part);
+                                        if (subMb != null) {
+                                            targets.add(subMb);
+                                        }
+                                    }
+                                }
+                            } catch (Throwable ignored) {
+                                // fall through
+                            }
+                        }
+                        if (targets.isEmpty()) {
+                            targets.add(mb);
+                        }
+                        net.minecraft.core.Direction[] tryDirs = {
+                                net.minecraft.core.Direction.NORTH,
+                                net.minecraft.core.Direction.SOUTH,
+                                net.minecraft.core.Direction.EAST,
+                                net.minecraft.core.Direction.WEST,
+                                net.minecraft.core.Direction.UP,
+                                net.minecraft.core.Direction.DOWN
+                        };
+                        for (Object targetMb : targets) {
+                            java.lang.reflect.Method isTrigger = targetMb.getClass().getMethod(
+                                    "isBlockTrigger", BlockState.class, net.minecraft.core.Direction.class, net.minecraft.world.level.Level.class);
+                            java.lang.reflect.Method createStruct = targetMb.getClass().getMethod(
+                                    "createStructure", net.minecraft.world.level.Level.class, BlockPos.class,
+                                    net.minecraft.core.Direction.class, net.minecraft.world.entity.player.Player.class);
+                            outer:
+                            for (BlockPos pos : placedPositions) {
+                                BlockState st = level.getBlockState(pos);
+                                if (st.isAir()) continue;
+                                for (net.minecraft.core.Direction dir : tryDirs) {
+                                    if (Boolean.TRUE.equals(isTrigger.invoke(targetMb, st, dir, level))) {
+                                        if (Boolean.TRUE.equals(createStruct.invoke(targetMb, level, pos, dir, player))) {
+                                            break outer;
+                                        }
                                     }
                                 }
                             }

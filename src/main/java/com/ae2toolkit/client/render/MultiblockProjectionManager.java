@@ -339,7 +339,7 @@ public final class MultiblockProjectionManager {
         poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
 
         // 1. 成型投影模式下的专属原生世界渲染（沉浸工程成型模型）
-        if (formedProj && this.layerMode == BlueprintMeshCompiler.LayerMode.ALL && tryRenderNativeIeFormedWorld(poseStack, buffer)) {
+        if (formedProj && this.layerMode == BlueprintMeshCompiler.LayerMode.ALL && tryRenderNativeIeFormedWorld(level, poseStack, buffer)) {
             poseStack.popPose();
             buffer.endBatch();
             return;
@@ -372,10 +372,21 @@ public final class MultiblockProjectionManager {
         poseStack.pushPose();
         poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
 
-        if (formedProj && this.layerMode == BlueprintMeshCompiler.LayerMode.ALL && tryRenderNativeIeFormedWorld(poseStack, buffer)) {
-            poseStack.popPose();
-            buffer.endBatch();
-            return;
+        if (formedProj && this.layerMode == BlueprintMeshCompiler.LayerMode.ALL) {
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, alpha);
+            boolean drewIe = false;
+            try {
+                drewIe = tryRenderNativeIeFormedWorld(level, poseStack, buffer);
+                if (drewIe) {
+                    buffer.endBatch();
+                }
+            } finally {
+                RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+            }
+            if (drewIe) {
+                poseStack.popPose();
+                return;
+            }
         }
 
         ensureMeshCompiled(level);
@@ -430,6 +441,9 @@ public final class MultiblockProjectionManager {
                             if (this.previewMode != MultiblockBlueprint.PreviewMode.POWERED) {
                                 trySetOritechLastWorkedAt(created, -100L);
                             }
+                            BlueprintMeshCompiler.configureDraconicPreviewBe(
+                                    created, this.activeBlueprint, entry.relPos(), this.activeRotation, this.previewMode
+                            );
                         }
                         return created;
                     });
@@ -487,7 +501,7 @@ public final class MultiblockProjectionManager {
         poseStack.popPose();
     }
 
-    private boolean tryRenderNativeIeFormedWorld(PoseStack poseStack, MultiBufferSource.BufferSource buffer) {
+    private boolean tryRenderNativeIeFormedWorld(Level level, PoseStack poseStack, MultiBufferSource.BufferSource buffer) {
         if (this.activeBlueprint == null || this.activeOrigin == null || !this.activeBlueprint.specialKind().startsWith("ie:")) {
             return false;
         }
@@ -504,11 +518,21 @@ public final class MultiblockProjectionManager {
             if (!Boolean.TRUE.equals(manualData.getClass().getMethod("canRenderFormedStructure").invoke(manualData))) {
                 return false;
             }
-            int sx = this.activeBlueprint.rotatedSizeX(this.activeRotation);
-            int sy = this.activeBlueprint.sizeY();
-            int sz = this.activeBlueprint.rotatedSizeZ(this.activeRotation);
+            int origSx = this.activeBlueprint.sizeX();
+            int origSy = this.activeBlueprint.sizeY();
+            int origSz = this.activeBlueprint.sizeZ();
+            int rotSx = this.activeBlueprint.rotatedSizeX(this.activeRotation);
+            int rotSz = this.activeBlueprint.rotatedSizeZ(this.activeRotation);
+            BlockPos rawMin = BlueprintMeshCompiler.computeIeStructureMin(mb, uniqueName, level);
+
             PoseStack isolated = copyPoseStack(poseStack.last());
-            isolated.translate(this.activeOrigin.getX() + sx / 2.0, this.activeOrigin.getY() + sy / 2.0, this.activeOrigin.getZ() + sz / 2.0);
+            // 先平移至旋转后包围盒中心，再按投影旋转角度绕 Y 轴旋转，最后退回原始包围盒半尺寸与模板最小偏移，
+            // 使 IE 原生 renderFormedStructure（[rawMin .. rawMin+size]）与世界投影外框严格 1:1 重合！
+            isolated.translate(
+                    this.activeOrigin.getX() + rotSx / 2.0,
+                    this.activeOrigin.getY() + origSy / 2.0,
+                    this.activeOrigin.getZ() + rotSz / 2.0
+            );
             float deg = switch (this.activeRotation) {
                 case CLOCKWISE_90 -> -90.0F;
                 case CLOCKWISE_180 -> 180.0F;
@@ -518,6 +542,11 @@ public final class MultiblockProjectionManager {
             if (deg != 0.0F) {
                 isolated.mulPose(com.mojang.math.Axis.YP.rotationDegrees(deg));
             }
+            isolated.translate(
+                    -origSx / 2.0 - rawMin.getX(),
+                    -origSy / 2.0 - rawMin.getY(),
+                    -origSz / 2.0 - rawMin.getZ()
+            );
             manualData.getClass().getMethod("renderFormedStructure", PoseStack.class, MultiBufferSource.class)
                     .invoke(manualData, isolated, buffer);
             return true;

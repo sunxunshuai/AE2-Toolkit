@@ -1,5 +1,35 @@
 # Changelog / 更新日志
 
+## [1.0.1] - 2026-12-25
+
+### 中文说明
+- **许可协议切换**：切换至 **MIT + No Capture License (MITNC-1.1)**（`SPDX-License-Identifier: LicenseRef-MITNC-1.1`），并同步更新 `LICENSE`、`neoforge.mods.toml` 与 `README.md`。
+- **龙之进化 (`draconicevolution`) 全面修复与增强**：
+  - **龙之能量核心 (T1–T8)**：自动补齐四周能量核心稳定器（T1–T4 四向各 1 个单格稳定器，T1 现已正常显示；T5–T8 四向各 1 座 3×3 高级稳定器环，共 36 块）；搭建完成后自动成型全部稳定器环、设置目标等级、执行校验并**立即激活能量核心**；
+  - **神龙反应堆 (`draconicevolution:draconic_reactor`)**：新增可配置蓝图（支持自定义稳定器距离 `4–7` 格与底部/顶部/上下双注入器位置）；修复 `RenderShape.INVISIBLE` 导致 3D 预览与世界投影不可见的问题，并在预览/投影与搭建后自动校准全部稳定器与能量注入器朝向指向核心并完成初始化。
+- **沉浸工程 (`immersiveengineering`) 成型、命名与投影对齐修复**：
+  - 修复 `UnionMultiblock`（如「挖掘机-斗轮」`excavator_demo`）搭建后因原生 `isBlockTrigger`/`createStructure` 恒返回 `false` 导致无法成型及子结构方块状态未旋转的问题，同时扩展至全 6 方向触发检测（兼容馈穿绝缘体等全部 24 个多方块）；
+  - 统一规范全部 24 个沉浸工程多方块中文名称（如「挖掘机, 斗轮」→「挖掘机-斗轮」，补齐电弧炉/改良高炉/共振侦测器/广播塔/蓝图架/流体储罐/储物筒仓/馈穿绝缘体等）；
+  - 修复沉浸工程「构筑后」世界投影整体偏离白色投影外框半个包围盒（以及 `UnionMultiblock` 边界填充偏移）的问题，补齐半透明投影透明度支持；
+  - 修复沉浸工程「构筑后」3D 预览拖动绕角点旋转的问题，统一为严格围绕几何中心旋转并补齐统一工作室底色。
+- **AE2: 更多机器 (`ae2mm`)「环子量」与原版量子环构筑后展示修复**：
+  - 在 `BlueprintMeshCompiler` 中为 `QuantumBaseBlock[formed=true]` 注入精确的 `QnbFormedState(adjacentBridges, isCorner, isPowered)` `ModelData`，修复「环子量」构筑后外圈 8 格量子链接仓错误显示为量子环以及通电灯条与连接线缆缺失的问题。
+
+### English Release Notes
+- **License Update**: Switched to **MIT + No Capture License (MITNC-1.1)** (`SPDX-License-Identifier: LicenseRef-MITNC-1.1`) across `LICENSE`, `neoforge.mods.toml`, and `README.md`.
+- **Draconic Evolution (`draconicevolution`) Fixes & Additions**:
+  - **Energy Core (T1–T8)**: Automatically includes the 4 surrounding Energy Core Stabilizers (single stabilizers for T1–T4, fixing T1 visibility; four 3×3 Advanced Stabilizer rings = 36 blocks for T5–T8). On build completion, automatically forms the 3×3 rings, sets target tier, validates, and **immediately activates the core**.
+  - **Draconic Reactor (`draconicevolution:draconic_reactor`)**: Added parametric configurable blueprint (stabilizer distance `4–7`, bottom/top/dual injector). Routed `RenderShape.INVISIBLE` Draconic Evolution BlockEntities through BER preview/projection rendering with auto-oriented components, and added automatic post-build component facing + reactor initialization.
+- **Immersive Engineering (`immersiveengineering`) Formation, Naming & Alignment Fixes**:
+  - Fixed `UnionMultiblock` structures (such as `excavator_demo`) failing to auto-form after placement by unwrapping and forming all sub-multiblocks across all 6 directions and rotating sub-part blockstates properly.
+  - Standardized all 24 Immersive Engineering Chinese display names (`excavator_demo` → `挖掘机-斗轮`, plus `arcfurnace`, `improved_blast_furnace`, `chunk_loader`, `radio_tower`, `shelf`, etc.) and normalized comma-joined `UnionMultiblock` names to hyphenated format.
+  - Fixed IE formed world projections being offset by half a bounding box from the wireframe outline (plus `UnionMultiblock` `rawMin` padding) and enabled alpha opacity support for translucent projections.
+  - Fixed IE formed 3D GUI previews orbiting around a corner instead of their geometric center, matching Pre-Build preview feel and studio background.
+- **AE2 More Machines (`ae2mm`) Reverse Quantum Ring & Vanilla Quantum Bridge Formed Preview Fix**:
+  - Supplied exact `QuantumBridgeBlockEntity.FORMED_STATE` (`QnbFormedState`) `ModelData` during `BlueprintMeshCompiler` compilation so both Reverse Quantum Ring (`环子量`) and vanilla Quantum Bridge render glass link chambers, cables, and powered lights accurately in Formed and Powered modes.
+
+---
+
 ## [1.0.0] - 2026-04-20
 
 ### 中文说明

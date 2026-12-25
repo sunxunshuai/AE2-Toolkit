@@ -32,8 +32,10 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.ChunkRenderTypeSet;
 import net.neoforged.neoforge.client.model.data.ModelData;
@@ -54,6 +56,8 @@ import org.lwjgl.opengl.GL11;
 public final class BlueprintMeshCompiler {
     private static final int DETAILED_SURFACE_LIMIT = 20_000;
     private static final int HIDE_EXISTING_LIMIT = 4_000;
+    private static final java.util.Map<ResourceLocation, BlockPos> IE_STRUCTURE_MIN_CACHE =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
     public enum LayerMode {
         ALL,
@@ -386,6 +390,9 @@ public final class BlueprintMeshCompiler {
 
             RenderShape shape = transformed.getRenderShape();
             if (shape == RenderShape.INVISIBLE) {
+                if (isRenderableInvisibleEntityBlock(transformed.getBlock())) {
+                    animated.add(new MultiblockBlueprint.BlockEntry(rp, transformed));
+                }
                 continue;
             }
             if (shape == RenderShape.ENTITYBLOCK_ANIMATED) {
@@ -398,7 +405,7 @@ public final class BlueprintMeshCompiler {
         VertexBuffer gvtCore = (effectiveMode == LayerMode.ALL) ? compileGvtEnergyCoreVbo(blueprint, mode, rotation) : null;
 
         if (filtered.isEmpty()) {
-            return new CompiledMesh(null, null, gvtCore, List.copyOf(animated), 0);
+            return new CompiledMesh(null, null, gvtCore, List.copyOf(animated), animated.size());
         }
 
         // 3. 超巨型结构（>20,000 可见块，如双星调度中枢）：使用真实方块图集贴图极速 VBO（绝不使用纯色方块！）
@@ -408,14 +415,134 @@ public final class BlueprintMeshCompiler {
         }
 
         // 4. 常规及大型多方块（<=20,000 可见块）：完整 BakedModel + CTM + 多层 RenderType 真实贴图 VBO
-        VertexBuffer[] texPair = compileTexturedBlockVbos(filtered, stateMap, blueprint.sizeY());
+        VertexBuffer[] texPair = compileTexturedBlockVbos(filtered, stateMap, blueprint.sizeY(), mode);
         return new CompiledMesh(texPair[0], texPair[1], gvtCore, List.copyOf(animated), filtered.size());
+    }
+
+    /**
+     * 判断 RenderShape.INVISIBLE 但自带 BlockEntityRenderer 的特殊方块（如龙之进化神龙反应堆与激活态能量核心），
+     * 避免被当成空气剔除，改交由动态 BER 渲染通道显示。
+     */
+    public static boolean isRenderableInvisibleEntityBlock(Block block) {
+        if (!(block instanceof net.minecraft.world.level.block.EntityBlock)) {
+            return false;
+        }
+        ResourceLocation id = BuiltInRegistries.BLOCK.getKey(block);
+        if (id == null) {
+            return false;
+        }
+        if ("draconicevolution".equals(id.getNamespace())) {
+            String p = id.getPath();
+            return "reactor_core".equals(p)
+                    || "reactor_stabilizer".equals(p)
+                    || "reactor_injector".equals(p)
+                    || "energy_core".equals(p)
+                    || "energy_core_stabilizer".equals(p);
+        }
+        return false;
+    }
+
+    /**
+     * 为龙之进化反应堆组件与能量核心的临时预览 BlockEntity 注入正确朝向与通电状态（纯反射零依赖）。
+     */
+    public static void configureDraconicPreviewBe(
+            BlockEntity dummy,
+            MultiblockBlueprint blueprint,
+            BlockPos entryRelPos,
+            Rotation rotation,
+            MultiblockBlueprint.PreviewMode previewMode
+    ) {
+        if (dummy == null || blueprint == null || !"draconicevolution".equals(blueprint.modId())) {
+            return;
+        }
+        String clsName = dummy.getClass().getName();
+        try {
+            if (clsName.endsWith("TileReactorStabilizer") || clsName.endsWith("TileReactorInjector")) {
+                // 查找同蓝图内的 reactor_core 相对坐标，使所有稳定器与注入器在 3D 预览/投影中精确指向反应堆核心
+                BlockPos corePos = null;
+                List<MultiblockBlueprint.BlockEntry> entries =
+                        (rotation == null || rotation == Rotation.NONE) ? blueprint.blocks() : blueprint.rotatedBlocks(rotation);
+                for (MultiblockBlueprint.BlockEntry e : entries) {
+                    ResourceLocation bid = BuiltInRegistries.BLOCK.getKey(e.state().getBlock());
+                    if (bid != null && "draconicevolution".equals(bid.getNamespace()) && "reactor_core".equals(bid.getPath())) {
+                        corePos = e.relPos();
+                        break;
+                    }
+                }
+                if (corePos != null && !corePos.equals(entryRelPos)) {
+                    BlockPos delta = corePos.subtract(entryRelPos);
+                    Direction dirToCore = Direction.getNearest(delta.getX(), delta.getY(), delta.getZ());
+                    var facingField = dummy.getClass().getField("facing");
+                    Object managed = facingField.get(dummy);
+                    managed.getClass().getMethod("set", Enum.class).invoke(managed, dirToCore);
+                }
+            } else if (clsName.endsWith("TileReactorCore")) {
+                if (previewMode == MultiblockBlueprint.PreviewMode.POWERED) {
+                    var tempField = dummy.getClass().getField("temperature");
+                    Object managedTemp = tempField.get(dummy);
+                    managedTemp.getClass().getMethod("set", double.class).invoke(managedTemp, 6500.0);
+                    var fuelField = dummy.getClass().getField("reactableFuel");
+                    Object managedFuel = fuelField.get(dummy);
+                    managedFuel.getClass().getMethod("set", double.class).invoke(managedFuel, 1000.0);
+                }
+            } else if (clsName.endsWith("TileEnergyCore") && blueprint.specialKind().startsWith("de_energy_core:")) {
+                int tier = Integer.parseInt(blueprint.specialKind().substring("de_energy_core:".length()));
+                var tierField = dummy.getClass().getField("tier");
+                Object managedTier = tierField.get(dummy);
+                managedTier.getClass().getMethod("set", int.class).invoke(managedTier, tier);
+                if (previewMode == MultiblockBlueprint.PreviewMode.POWERED) {
+                    var activeField = dummy.getClass().getField("active");
+                    Object managedActive = activeField.get(dummy);
+                    managedActive.getClass().getMethod("set", boolean.class).invoke(managedActive, true);
+                }
+            }
+        } catch (Throwable ignored) {
+            // ignore if Draconic Evolution internals differ
+        }
+    }
+
+    /**
+     * 计算并缓存沉浸工程多方块 {@code getStructure(level)} 原始非空气方块的最小坐标 {@code (minX, minY, minZ)}：
+     * 用于将 IE 原生 {@code renderFormedStructure} 的原始模板坐标系精确对齐到规范化后的蓝图包围盒
+     * {@code [0..sizeX, 0..sizeY, 0..sizeZ]}（解决 UnionMultiblock 如「挖掘机-斗轮」存在 1 格边界填充时的偏移）。
+     */
+    public static BlockPos computeIeStructureMin(Object ieMultiblock, ResourceLocation uniqueName, @Nullable Level level) {
+        if (ieMultiblock == null || uniqueName == null || level == null) {
+            return BlockPos.ZERO;
+        }
+        return IE_STRUCTURE_MIN_CACHE.computeIfAbsent(uniqueName, key -> {
+            try {
+                java.lang.reflect.Method getStruct = ieMultiblock.getClass().getMethod("getStructure", Level.class);
+                Object res = getStruct.invoke(ieMultiblock, level);
+                if (res instanceof List<?> list && !list.isEmpty()) {
+                    int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
+                    boolean found = false;
+                    for (Object info : list) {
+                        if (info instanceof net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo sbi
+                                && sbi.state() != null && !sbi.state().isAir()) {
+                            BlockPos p = sbi.pos();
+                            if (p.getX() < minX) minX = p.getX();
+                            if (p.getY() < minY) minY = p.getY();
+                            if (p.getZ() < minZ) minZ = p.getZ();
+                            found = true;
+                        }
+                    }
+                    if (found) {
+                        return new BlockPos(minX, minY, minZ);
+                    }
+                }
+            } catch (Throwable ignored) {
+                // default ZERO
+            }
+            return BlockPos.ZERO;
+        });
     }
 
     private static VertexBuffer[] compileTexturedBlockVbos(
             List<MultiblockBlueprint.BlockEntry> entries,
             Map<BlockPos, BlockState> stateMap,
-            int sizeY
+            int sizeY,
+            MultiblockBlueprint.PreviewMode mode
     ) {
         Minecraft mc = Minecraft.getInstance();
         BlockRenderDispatcher dispatcher = mc.getBlockRenderer();
@@ -445,11 +572,12 @@ public final class BlueprintMeshCompiler {
                     BlockPos pos = entry.relPos();
                     BlockState state = entry.state();
                     BakedModel model = modelCache.computeIfAbsent(state, dispatcher::getBlockModel);
-                    ModelData modelData = ModelData.EMPTY;
+                    ModelData baseModelData = buildSpecialPreviewModelData(state, pos, stateMap, mode);
+                    ModelData modelData = baseModelData;
                     try {
-                        modelData = model.getModelData(virtualLevel, pos, state, ModelData.EMPTY);
+                        modelData = model.getModelData(virtualLevel, pos, state, baseModelData);
                     } catch (Throwable ignored) {
-                        // fallback empty
+                        // fallback baseModelData
                     }
 
                     pose.pushPose();
@@ -514,6 +642,39 @@ public final class BlueprintMeshCompiler {
      * 为每种唯一 BlockState 采样真实 6 面 TextureAtlasSprite 与染色，直接生成 BLOCK_ATLAS 贴图网格，
      * 既保持毫秒级编译与 60fps 流畅度，又彻底杜绝「纯色方块」失真！
      */
+    /**
+     * 为依赖自定义 {@link ModelData} 的成型动态模型注入精确预览数据：
+     * - AE2 量子环 / AE2 更多机器「环子量」（{@code QuantumBaseBlock[formed=true]}）：
+     *   按虚拟结构邻接关系构造 {@code QnbFormedState(adjacentBridges, isCorner, isPowered)}，
+     *   修复 {@code QnbFormedBakedModel} 因缺少 {@code FORMED_STATE} 回退渲染为 9 块未连接量子环的问题！
+     */
+    private static ModelData buildSpecialPreviewModelData(
+            BlockState state,
+            BlockPos pos,
+            Map<BlockPos, BlockState> stateMap,
+            MultiblockBlueprint.PreviewMode mode
+    ) {
+        if (state.getBlock() instanceof appeng.block.qnb.QuantumBaseBlock
+                && Boolean.TRUE.equals(state.getValue(appeng.block.qnb.QuantumBaseBlock.FORMED))) {
+            java.util.EnumSet<Direction> adjacent = java.util.EnumSet.noneOf(Direction.class);
+            for (Direction d : Direction.values()) {
+                BlockState nb = stateMap.get(pos.relative(d));
+                if (nb != null && nb.getBlock() instanceof appeng.block.qnb.QuantumBaseBlock) {
+                    adjacent.add(d);
+                }
+            }
+            boolean isCorner = adjacent.size() == 2;
+            boolean isPowered = (mode == MultiblockBlueprint.PreviewMode.POWERED);
+            return ModelData.builder()
+                    .with(
+                            appeng.blockentity.qnb.QuantumBridgeBlockEntity.FORMED_STATE,
+                            new appeng.block.qnb.QnbFormedState(adjacent, isCorner, isPowered)
+                    )
+                    .build();
+        }
+        return ModelData.EMPTY;
+    }
+
     private static VertexBuffer[] compileFastTexturedBlockVbos(
             List<MultiblockBlueprint.BlockEntry> entries,
             Map<BlockPos, BlockState> stateMap,
