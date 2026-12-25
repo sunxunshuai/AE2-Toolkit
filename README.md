@@ -113,6 +113,12 @@ AE2 Toolkit 为模组开发者、整合包作者与 KubeJS / 数据包作者提�
 
 ---
 
+### 8. 许可协议
+
+本项目采用 **[MIT + No Capture License (MITNC-1.1)](LICENSE)**（`SPDX-License-Identifier: LicenseRef-MITNC-1.1`）发布。
+
+---
+
 ---
 
 ## English Documentation
@@ -208,4 +214,4 @@ Requirements: **Java 21**, Minecraft `1.21.1`, NeoForge `21.1.262`.
 
 ### 7. License
 
-Released under the [MIT License](LICENSE).
+Released under the **[MIT + No Capture License (MITNC-1.1)](LICENSE)** (`SPDX-License-Identifier: LicenseRef-MITNC-1.1`).
