@@ -107,9 +107,12 @@ AE2 Toolkit 为模组开发者、整合包作者与 KubeJS / 数据包作者提�
    ```bash
    ./gradlew test runGameTestServer build --no-daemon
    ```
-3. 构建产物位于 `build/libs/`：
-   - `ae2toolkit-<version>.jar`（模组本体）
-   - `ae2toolkit-<version>-sources.jar`（源码包，供开发者 `compileOnly` / IDE 源码跳转）
+3. 构建产物与 Releases 文件说明：
+
+| 文件名 | 适用人群 | 说明 |
+| :--- | :--- | :--- |
+| **`ae2toolkit-<version>.jar`** | **普通玩家 / 整合包 / 服务端** | 模组正式运行包，直接放入游戏目录的 `mods/` 文件夹即可使用。 |
+| **`ae2toolkit-<version>-sources.jar`** | **模组开发者（玩家无需下载）** | Java 源码附件包（不含已编译 `.class` 文件，放入 `mods/` 不会被游戏加载）；供第三方开发者在 IDEA / Eclipse 中关联，调用 `Ae2ToolkitApi` 等开放接口时直接查看源码、参数名与中英双语 Javadoc 注释。 |
 
 ---
 
@@ -206,9 +209,12 @@ Requirements: **Java 21**, Minecraft `1.21.1`, NeoForge `21.1.262`.
    ```bash
    ./gradlew test runGameTestServer build --no-daemon
    ```
-3. Outputs are generated in `build/libs/`:
-   - `ae2toolkit-<version>.jar`
-   - `ae2toolkit-<version>-sources.jar`
+3. Release Artifacts & Which File to Download:
+
+| File | Audience | Description |
+| :--- | :--- | :--- |
+| **`ae2toolkit-<version>.jar`** | **Players / Modpacks / Servers** | Standard playable mod JAR — drop into your `mods/` folder. |
+| **`ae2toolkit-<version>-sources.jar`** | **Mod Developers Only (not for `mods/`)** | Java source archive (contains no compiled `.class` files and is not loaded by Minecraft); attach it in IntelliJ IDEA / Eclipse when integrating with `Ae2ToolkitApi` to browse source code, parameter names, and Javadoc directly. |
 
 ---
 
